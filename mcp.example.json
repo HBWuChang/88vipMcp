@@ -1,0 +1,14 @@
+{
+  "mcpServers": {
+    "88vip-mail": {
+      "command": "node",
+      "args": ["......../88vipMcp/dist/index.js"],
+      "env": {
+        "MAIL_COOKIE": "PHPSESSID=your_mail_session_id_here",
+        "IMAGE_COOKIE": "session_id=your_image_session_id_here",
+        "MAIL_USER": "1111@88vip.site"
+      },
+      "disabled": false
+    }
+  }
+}

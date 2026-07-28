@@ -233,6 +233,53 @@ server.tool(
   }
 );
 
+// Tool 2: List sent emails (threaded, sorted by arrival desc)
+server.tool(
+  'list_sent_emails',
+  'Get the list of sent emails, sorted by newest first. Returns recipient, subject, date, uid for each email. Emails are grouped by thread with nested replies.',
+  {
+    page: z.number().optional().describe('Page number (not directly used; controls offset via internal logic)'),
+  },
+  async () => {
+    const body = JSON.stringify({ sortingAttributes: { sort: 'arrival', asc: 0, thread: 'true' } });
+
+    const res = await mailFetch(`/SOGo/so/${MAIL_USER}/Mail/0/folderSent/view`, {
+      method: 'POST',
+      body,
+    });
+
+    if (!res.ok) {
+      return { content: [{ type: 'text' as const, text: `Failed to fetch sent email list: ${res.status} ${res.statusText}` }] };
+    }
+
+    const data = await res.json() as Record<string, unknown>;
+    const emails = parseEmailList(data);
+    const emailMap = new Map<number, EmailSummary>();
+    for (const e of emails) {
+      emailMap.set(e.uid, e);
+    }
+
+    // Check for thread structure in uids
+    const uidsData = data.uids as unknown[] | undefined;
+    if (uidsData && Array.isArray(uidsData) && uidsData.length > 1) {
+      const threads = parseThreads(uidsData);
+      const summary = formatThreadedList(threads, emailMap, 30);
+      return {
+        content: [{ type: 'text' as const, text: `=== Sent Emails ===\n\n${summary || 'No sent emails found.'}` }],
+      };
+    }
+
+    // Fallback: flat list if no thread data
+    const summary = emails.slice(0, 30).map((e, i) => (
+      `${i + 1}. [UID:${e.uid}] ${e.subject}\n   To: ${e.to.name || e.to.email} | ${e.date} | ${e.size}`
+    )).join('\n\n');
+
+    return {
+      content: [{ type: 'text' as const, text: `=== Sent Emails ===\n\n${summary || 'No sent emails found.'}` }],
+    };
+  }
+);
+
 // --- Helper: strip HTML to readable text ---
 function stripHtml(html: string): string {
   return html
